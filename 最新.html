@@ -1,0 +1,985 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>画像付きアンケート（ファイル版）</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        --bg: #edf1f0;
+        --bg-soft: #e2e9e7;
+        --surface: #ffffff;
+        --surface-2: #f4f7f6;
+        --ink: #182430;
+        --ink-2: #4b5b68;
+        --ink-3: #7d8f9c;
+        --line: #ccd6d3;
+        --accent: #0e7a66;
+        --accent-strong: #0a5f50;
+        --accent-soft: #dcf0ea;
+        --accent-ink: #ffffff;
+        --warn: #b3402a;
+        --warn-soft: #fbe9e4;
+        --gold: #c07f13;
+        --radius: 14px;
+        --shadow: 0 1px 2px rgba(16, 42, 38, .07), 0 8px 24px rgba(16, 42, 38, .07);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f1518;
+          --bg-soft: #16202500;
+          --surface: #1a2329;
+          --surface-2: #212c33;
+          --ink: #e9f0f2;
+          --ink-2: #aebfca;
+          --ink-3: #7e939f;
+          --line: #33424b;
+          --accent: #2ea88d;
+          --accent-strong: #3dbfa2;
+          --accent-soft: #173b33;
+          --warn: #e07a5f;
+          --warn-soft: #3d231c;
+          --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", sans-serif;
+        font-size: 16px;
+        line-height: 1.6;
+      }
+      img { max-width: 100%; }
+      button { font: inherit; cursor: pointer; }
+      input, textarea, select { font: inherit; color: inherit; }
+      .app { max-width: 1060px; margin: 0 auto; padding: 0 16px 64px; }
+
+      /* ---------- tabs ---------- */
+      .tabs {
+        position: sticky; top: 0; z-index: 30;
+        display: flex; gap: 6px;
+        padding: 12px 0 10px;
+        background: var(--bg);
+      }
+      .tab {
+        flex: 1 1 0;
+        min-height: 52px;
+        border: 1.5px solid var(--line);
+        background: var(--surface);
+        color: var(--ink-2);
+        border-radius: 999px;
+        font-size: 16px; font-weight: 700;
+        padding: 8px 6px;
+      }
+      .tab[aria-selected="true"] {
+        background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
+      }
+      .tab:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+      .view { display: none; }
+      .view.active { display: block; }
+
+      h2.view-title { font-size: 22px; margin: 14px 0 4px; letter-spacing: .01em; }
+      .view-lede { color: var(--ink-2); margin: 0 0 18px; font-size: 15px; }
+
+      /* ---------- generic controls ---------- */
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        min-height: 48px; padding: 10px 20px;
+        border-radius: 12px; border: 1.5px solid var(--line);
+        background: var(--surface); color: var(--ink);
+        font-weight: 700; font-size: 16px; text-decoration: none;
+      }
+      .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      .btn.primary:hover { background: var(--accent-strong); }
+      .btn.ghost { background: transparent; }
+      .btn.danger { color: var(--warn); border-color: var(--warn); background: var(--surface); }
+      .btn.small { min-height: 40px; padding: 6px 14px; font-size: 14px; border-radius: 10px; }
+      .btn:disabled { opacity: .45; cursor: not-allowed; }
+      .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+
+      .field-label { display: block; font-weight: 700; font-size: 14px; color: var(--ink-2); margin: 0 0 6px; }
+      .text-input, .text-area {
+        width: 100%; border: 1.5px solid var(--line); border-radius: 12px;
+        background: var(--surface); padding: 12px 14px; font-size: 17px;
+      }
+      .text-area { min-height: 56px; resize: vertical; }
+
+      .card {
+        background: var(--surface); border: 1px solid var(--line);
+        border-radius: var(--radius); box-shadow: var(--shadow);
+        padding: 18px; margin-bottom: 16px;
+      }
+      .empty-note {
+        border: 1.5px dashed var(--line); border-radius: var(--radius);
+        padding: 28px 20px; text-align: center; color: var(--ink-2);
+        background: var(--surface-2); margin-bottom: 16px;
+      }
+      .empty-note p { margin: 4px 0; }
+
+      /* ---------- image picker ---------- */
+      .imgpick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+      .imgpick .thumb {
+        width: 76px; height: 76px; border-radius: 10px; object-fit: cover;
+        border: 1px solid var(--line); background: var(--surface-2); display: block;
+      }
+      .imgpick .thumb-empty {
+        width: 76px; height: 76px; border-radius: 10px;
+        border: 1.5px dashed var(--line); background: var(--surface-2);
+        display: flex; align-items: center; justify-content: center;
+        color: var(--ink-3); font-size: 12px; text-align: center; padding: 4px;
+      }
+      .file-btn {
+        display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px;
+        border-radius: 10px; border: 1.5px solid var(--accent); color: var(--accent);
+        background: var(--surface); font-weight: 700; font-size: 15px; cursor: pointer;
+      }
+      .file-btn input { display: none; }
+      .link-btn {
+        background: none; border: none; color: var(--warn); font-weight: 700;
+        min-height: 40px; padding: 6px 8px; font-size: 14px;
+      }
+      .link-btn.neutral { color: var(--ink-2); }
+
+      /* ---------- question editor ---------- */
+      .qcard-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+      .qnum {
+        flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%;
+        background: var(--accent); color: var(--accent-ink);
+        display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px;
+      }
+      .qcard-head .spacer { flex: 1; }
+      .icon-btn {
+        min-width: 44px; min-height: 44px; border-radius: 10px;
+        border: 1.5px solid var(--line); background: var(--surface); color: var(--ink-2);
+        font-size: 17px; line-height: 1; padding: 6px;
+      }
+      .icon-btn.danger { color: var(--warn); }
+      .choice-edit {
+        display: flex; gap: 10px; align-items: flex-start;
+        padding: 10px; border: 1px solid var(--line); border-radius: 12px;
+        background: var(--surface-2); margin-bottom: 8px;
+      }
+      .choice-edit .thumb, .choice-edit .thumb-empty { width: 56px; height: 56px; flex: 0 0 auto; }
+      .choice-edit .c-main { flex: 1; min-width: 0; }
+      .choice-edit .c-actions { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+      .sub-label { font-size: 13px; font-weight: 700; color: var(--ink-2); margin: 14px 0 6px; }
+
+      /* ---------- answer flow ---------- */
+      .stage { max-width: 760px; margin: 0 auto; }
+      .progress-wrap { margin: 18px 0 6px; }
+      .progress-text { font-weight: 700; color: var(--ink-2); font-size: 15px; display: flex; justify-content: space-between; }
+      .progress-bar { height: 10px; border-radius: 999px; background: var(--bg-soft); background: var(--line); overflow: hidden; margin-top: 6px; }
+      .progress-bar > div { height: 100%; background: var(--accent); border-radius: 999px; transition: width .25s ease; }
+      .q-display { text-align: center; padding: 26px 20px 8px; }
+      .q-display img.qimg {
+        max-width: 100%; max-height: 300px; border-radius: 14px; object-fit: contain;
+        margin: 0 auto 16px; display: block; background: var(--surface-2);
+      }
+      .q-display .qtext { font-size: clamp(22px, 4.6vw, 30px); font-weight: 800; line-height: 1.45; margin: 0; white-space: pre-wrap; }
+      .choices { display: grid; grid-template-columns: 1fr; gap: 12px; padding: 18px 4px 8px; }
+      @media (min-width: 640px) { .choices { grid-template-columns: 1fr 1fr; } }
+      .choice-btn {
+        display: flex; align-items: center; gap: 14px; text-align: left;
+        min-height: 76px; padding: 14px 16px;
+        background: var(--surface); border: 2px solid var(--line); border-radius: 16px;
+        font-size: 19px; font-weight: 700; color: var(--ink); width: 100%;
+      }
+      .choice-btn img { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; flex: 0 0 auto; background: var(--surface-2); }
+      .choice-btn:hover { border-color: var(--accent); }
+      .choice-btn.picked { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      .stage-nav { display: flex; justify-content: space-between; gap: 10px; padding: 10px 4px 0; }
+      .name-stage { text-align: center; padding: 30px 10px 10px; }
+      .name-stage .big { font-size: 24px; font-weight: 800; margin: 0 0 6px; }
+      .name-stage .text-input { font-size: 22px; text-align: center; max-width: 420px; margin: 14px auto; display: block; min-height: 60px; }
+      .done-stage { text-align: center; padding: 34px 10px; }
+      .done-stage .big { font-size: 26px; font-weight: 800; margin: 0 0 8px; }
+      .done-stage p { color: var(--ink-2); }
+
+      /* ---------- results ---------- */
+      .results-layout { display: block; }
+      @media (min-width: 900px) {
+        .results-layout { display: grid; grid-template-columns: 300px 1fr; gap: 20px; align-items: start; }
+      }
+      .resp-item {
+        display: flex; align-items: center; gap: 8px; width: 100%;
+        text-align: left; padding: 12px 14px; min-height: 56px;
+        border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface);
+        margin-bottom: 8px; color: var(--ink);
+      }
+      .resp-item[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
+      .resp-item .r-name { font-weight: 800; font-size: 17px; }
+      .resp-item .r-meta { color: var(--ink-2); font-size: 13px; display: block; }
+      .resp-item .r-main { flex: 1; min-width: 0; }
+      .preview-box {
+        background: var(--bg-soft); background: #cfd8d5; border-radius: var(--radius);
+        padding: 14px; overflow: hidden;
+      }
+      @media (prefers-color-scheme: dark) { .preview-box { background: #0a0f11; } }
+      .preview-scale { transform-origin: top left; }
+
+      /* ---------- A4 sheet (paper: always white) ---------- */
+      .psheet {
+        width: 190mm; height: 277mm; overflow: hidden; position: relative;
+        background: #ffffff; color: #16202a;
+        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif;
+        box-shadow: 0 4px 18px rgba(0,0,0,.25);
+      }
+      .psheet-inner { width: 190mm; padding: 7mm 7mm 5mm; transform-origin: top left; }
+      .sheet-head { border-bottom: 2.5px solid #0e7a66; padding-bottom: 4mm; margin-bottom: 5mm; }
+      .sheet-title { font-size: 17pt; font-weight: 800; line-height: 1.35; }
+      .sheet-meta { display: flex; justify-content: space-between; align-items: baseline; margin-top: 2.5mm; gap: 6mm; flex-wrap: wrap; }
+      .sheet-name { font-size: 14pt; font-weight: 800; }
+      .sheet-date { font-size: 10.5pt; color: #44545f; }
+      .sitem { display: flex; gap: 4mm; padding: 3.2mm 0; border-bottom: 1px solid #d7dfe2; }
+      .sitem:last-child { border-bottom: none; }
+      .sitem-qimg { flex: 0 0 auto; width: 30mm; }
+      .sitem-qimg img { width: 30mm; height: 24mm; object-fit: cover; border-radius: 2mm; border: 1px solid #d7dfe2; display: block; }
+      .sitem-main { flex: 1; min-width: 0; }
+      .sitem-q { font-size: 11.5pt; font-weight: 700; line-height: 1.5; margin: 0 0 1.6mm; white-space: pre-wrap; }
+      .sitem-q .snum { color: #0e7a66; font-weight: 800; margin-right: 2mm; }
+      .sitem-answer { display: flex; align-items: center; gap: 3mm; background: #e7f3f0; border-radius: 2mm; padding: 2mm 3mm; }
+      .sitem-answer img { width: 13mm; height: 13mm; object-fit: cover; border-radius: 1.5mm; flex: 0 0 auto; }
+      .sitem-answer .a-label { font-size: 8.5pt; color: #0a5f50; font-weight: 700; flex: 0 0 auto; }
+      .sitem-answer .a-text { font-size: 12pt; font-weight: 800; line-height: 1.4; }
+      .sitem-others { font-size: 9pt; color: #68787f; margin-top: 1.6mm; line-height: 1.5; }
+      .sitem-none { font-size: 11pt; color: #8a97a0; font-weight: 700; }
+      .sheet-foot { margin-top: 5mm; padding-top: 3mm; border-top: 1px solid #d7dfe2; font-size: 9.5pt; color: #68787f; display: flex; justify-content: space-between; }
+
+      /* ---------- print ---------- */
+      #printStage { position: absolute; left: -10000px; top: 0; }
+      #printStage .psheet { box-shadow: none; margin: 0; }
+      @page { size: A4; margin: 10mm; }
+      @media print {
+        body { padding: 0; background: #fff; }
+        .app, .modal-backdrop, .toast { display: none !important; }
+        #printStage { position: static; left: auto; }
+        #printStage .psheet { page-break-after: always; }
+        #printStage .psheet:last-child { page-break-after: auto; }
+      }
+
+      /* ---------- modal / toast ---------- */
+      .modal-backdrop {
+        position: fixed; inset: 0; background: rgba(10, 20, 18, .55);
+        display: none; align-items: center; justify-content: center; z-index: 60; padding: 20px;
+      }
+      .modal-backdrop.open { display: flex; }
+      .modal {
+        background: var(--surface); color: var(--ink); border-radius: 16px;
+        max-width: 420px; width: 100%; padding: 24px; box-shadow: var(--shadow);
+      }
+      .modal p { margin: 0 0 18px; font-size: 16px; }
+      .modal .btn-row { justify-content: flex-end; margin-top: 0; }
+      .toast {
+        position: fixed; left: 50%; bottom: calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none;
+        background: var(--ink); color: var(--bg); padding: 12px 20px; border-radius: 999px;
+        font-weight: 700; font-size: 15px; z-index: 70; transition: opacity .2s, transform .2s; max-width: 92vw; text-align: center;
+      }
+      .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+      .note-small { font-size: 13.5px; color: var(--ink-2); }
+      .data-card h3 { margin: 0 0 6px; font-size: 17px; }
+      @media (prefers-reduced-motion: reduce) {
+        .progress-bar > div, .toast { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app" id="app">
+      <nav class="tabs" role="tablist" aria-label="画面の切り替え">
+        <button class="tab" role="tab" id="tab-edit" aria-selected="true" data-view="edit">問題を作る</button>
+        <button class="tab" role="tab" id="tab-answer" aria-selected="false" data-view="answer">回答する</button>
+        <button class="tab" role="tab" id="tab-results" aria-selected="false" data-view="results">結果・印刷</button>
+      </nav>
+
+      <!-- ======= 問題を作る ======= -->
+      <section class="view active" id="view-edit" role="tabpanel" aria-labelledby="tab-edit">
+        <h2 class="view-title">アンケートの問題を作る</h2>
+        <p class="view-lede">質問と選択肢には、パソコンの中の画像を付けられます。作った内容は自動で保存されます。</p>
+
+        <div class="card">
+          <label class="field-label" for="surveyTitle">アンケートのタイトル（結果シートの上部に出ます）</label>
+          <input class="text-input" id="surveyTitle" type="text" placeholder="例：すきな たべもの アンケート" />
+        </div>
+
+        <div id="questionList"></div>
+
+        <div class="btn-row">
+          <button class="btn primary" id="addQuestionBtn" type="button">＋ 質問を追加する</button>
+        </div>
+
+        <div class="card data-card" style="margin-top:28px;">
+          <h3>データの保存とバックアップ</h3>
+          <p class="note-small" style="margin:0 0 6px;">
+            問題・画像・生徒の回答は、このパソコンのブラウザの中に保存されます。別のパソコンへ移すときや、万一に備えるときは、バックアップを書き出してください。
+          </p>
+          <p class="note-small" id="storageNote" style="margin:0 0 6px;"></p>
+          <div class="btn-row">
+            <button class="btn" id="exportBtn" type="button">バックアップを書き出す</button>
+            <label class="file-btn" style="border-color:var(--line); color:var(--ink);">
+              バックアップを読み込む
+              <input type="file" id="importFile" accept=".json,application/json" />
+            </label>
+            <button class="btn danger" id="clearAllBtn" type="button">すべて消す</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======= 回答する ======= -->
+      <section class="view" id="view-answer" role="tabpanel" aria-labelledby="tab-answer">
+        <div class="stage" id="answerStage"></div>
+      </section>
+
+      <!-- ======= 結果・印刷 ======= -->
+      <section class="view" id="view-results" role="tabpanel" aria-labelledby="tab-results">
+        <h2 class="view-title">結果・印刷</h2>
+        <p class="view-lede">生徒を選ぶと、質問の画像と選んだ回答が入ったA4・1枚の結果シートが表示されます。そのまま印刷できます。</p>
+        <div class="results-layout">
+          <div>
+            <div id="respList"></div>
+            <div class="btn-row" id="resultsActions"></div>
+          </div>
+          <div>
+            <div class="preview-box" id="previewBox" style="display:none;">
+              <div class="preview-scale" id="previewScale"></div>
+            </div>
+            <p class="note-small" id="printHint" style="display:none;">印刷はA4判・1枚に収まるよう、自動で大きさを調整します。印刷ダイアログが開かない場合は、キーボードの Ctrl + P（Macは ⌘ + P）を押してください。</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="printStage" aria-hidden="true"></div>
+
+    <div class="modal-backdrop" id="modalBackdrop">
+      <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="modalText">
+        <p id="modalText"></p>
+        <div class="btn-row">
+          <button class="btn" id="modalCancel" type="button">やめる</button>
+          <button class="btn danger" id="modalOk" type="button">実行する</button>
+        </div>
+      </div>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+    (function () {
+      "use strict";
+
+      /* ================= state ================= */
+      var LS_KEY = "gazou-anketo-file-v1";
+      var DB_NAME = "gazou-anketo-file";
+      var state = { title: "", questions: [], responses: [] };
+      var storageMode = "memory"; // 'idb' | 'local' | 'memory'
+      var db = null;
+
+      function uid() {
+        return Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+      }
+      function esc(s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+      function fmtDate(ts) {
+        var d = new Date(ts);
+        var w = ["日", "月", "火", "水", "木", "金", "土"][d.getDay()];
+        return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日（" + w + "）";
+      }
+      function fmtDateTime(ts) {
+        var d = new Date(ts);
+        var hh = ("0" + d.getHours()).slice(-2), mm = ("0" + d.getMinutes()).slice(-2);
+        return fmtDate(ts) + " " + hh + ":" + mm;
+      }
+
+      /* ================= storage (IndexedDB -> localStorage -> memory) ================= */
+      function idbOpen() {
+        return new Promise(function (resolve, reject) {
+          if (!window.indexedDB) { reject(new Error("no idb")); return; }
+          var req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = function () {
+            if (!req.result.objectStoreNames.contains("kv")) req.result.createObjectStore("kv");
+          };
+          req.onsuccess = function () { resolve(req.result); };
+          req.onerror = function () { reject(req.error); };
+        });
+      }
+      function idbGet(key) {
+        return new Promise(function (resolve, reject) {
+          var tx = db.transaction("kv", "readonly");
+          var req = tx.objectStore("kv").get(key);
+          req.onsuccess = function () { resolve(req.result); };
+          req.onerror = function () { reject(req.error); };
+        });
+      }
+      function idbPut(key, val) {
+        return new Promise(function (resolve, reject) {
+          var tx = db.transaction("kv", "readwrite");
+          tx.oncomplete = function () { resolve(); };
+          tx.onerror = function () { reject(tx.error); };
+          tx.objectStore("kv").put(val, key);
+        });
+      }
+      function save() {
+        var snapshot = JSON.stringify(state);
+        if (storageMode === "idb" && db) {
+          idbPut("state", snapshot).catch(function () {});
+        } else if (storageMode === "local") {
+          try { localStorage.setItem(LS_KEY, snapshot); } catch (e) {}
+        }
+      }
+      var saveTimer = null;
+      function saveSoon() {
+        if (saveTimer) clearTimeout(saveTimer);
+        saveTimer = setTimeout(save, 250);
+      }
+      function load() {
+        return idbOpen().then(function (d) {
+          db = d; storageMode = "idb";
+          return idbGet("state");
+        }).then(function (raw) {
+          if (raw) { applyLoaded(raw); return; }
+          // fall back to a previous localStorage copy, if any
+          try {
+            var ls = localStorage.getItem(LS_KEY);
+            if (ls) { applyLoaded(ls); save(); }
+          } catch (e) {}
+        }).catch(function () {
+          try {
+            var ls = localStorage.getItem(LS_KEY);
+            storageMode = "local";
+            if (ls) applyLoaded(ls);
+          } catch (e) { storageMode = "memory"; }
+        });
+      }
+      function applyLoaded(raw) {
+        try {
+          var obj = typeof raw === "string" ? JSON.parse(raw) : raw;
+          if (obj && typeof obj === "object") {
+            state.title = typeof obj.title === "string" ? obj.title : "";
+            state.questions = Array.isArray(obj.questions) ? obj.questions : [];
+            state.responses = Array.isArray(obj.responses) ? obj.responses : [];
+          }
+        } catch (e) {}
+      }
+
+      /* ================= toast & modal ================= */
+      var toastEl = document.getElementById("toast");
+      var toastTimer = null;
+      function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 2600);
+      }
+      var modalOkFn = null;
+      var backdrop = document.getElementById("modalBackdrop");
+      function confirmDialog(text, okLabel, fn) {
+        document.getElementById("modalText").textContent = text;
+        document.getElementById("modalOk").textContent = okLabel || "実行する";
+        modalOkFn = fn;
+        backdrop.classList.add("open");
+      }
+      document.getElementById("modalCancel").addEventListener("click", function () {
+        backdrop.classList.remove("open"); modalOkFn = null;
+      });
+      document.getElementById("modalOk").addEventListener("click", function () {
+        backdrop.classList.remove("open");
+        if (modalOkFn) { var f = modalOkFn; modalOkFn = null; f(); }
+      });
+
+      /* ================= image handling ================= */
+      function fileToDataURL(file) {
+        return new Promise(function (resolve, reject) {
+          var url = URL.createObjectURL(file);
+          var img = new Image();
+          img.onload = function () {
+            try {
+              var max = 1000;
+              var w = img.naturalWidth || 1, h = img.naturalHeight || 1;
+              var s = Math.min(1, max / Math.max(w, h));
+              var cw = Math.max(1, Math.round(w * s)), ch = Math.max(1, Math.round(h * s));
+              var c = document.createElement("canvas");
+              c.width = cw; c.height = ch;
+              var ctx = c.getContext("2d");
+              ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, cw, ch);
+              ctx.drawImage(img, 0, 0, cw, ch);
+              URL.revokeObjectURL(url);
+              resolve(c.toDataURL("image/jpeg", 0.85));
+            } catch (e) { URL.revokeObjectURL(url); reject(e); }
+          };
+          img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("画像を読み込めませんでした")); };
+          img.src = url;
+        });
+      }
+      function handleImageFile(file, done) {
+        if (!file) return;
+        if (file.type && file.type.indexOf("image/") !== 0) { toast("画像ファイルを選んでください"); return; }
+        fileToDataURL(file).then(function (dataUrl) { done(dataUrl); }).catch(function () {
+          toast("画像を読み込めませんでした");
+        });
+      }
+
+      /* ================= views / tabs ================= */
+      var currentView = "edit";
+      function setView(name) {
+        currentView = name;
+        var tabs = document.querySelectorAll(".tab");
+        for (var i = 0; i < tabs.length; i++) {
+          tabs[i].setAttribute("aria-selected", tabs[i].getAttribute("data-view") === name ? "true" : "false");
+        }
+        var views = document.querySelectorAll(".view");
+        for (var j = 0; j < views.length; j++) {
+          views[j].classList.toggle("active", views[j].id === "view-" + name);
+        }
+        if (name === "answer") renderAnswer();
+        if (name === "results") renderResults();
+        window.scrollTo(0, 0);
+      }
+      var tabBtns = document.querySelectorAll(".tab");
+      for (var t = 0; t < tabBtns.length; t++) {
+        tabBtns[t].addEventListener("click", function () { setView(this.getAttribute("data-view")); });
+      }
+
+      /* ================= editor ================= */
+      var titleInput = document.getElementById("surveyTitle");
+      titleInput.addEventListener("input", function () { state.title = titleInput.value; saveSoon(); });
+
+      function newChoice() { return { id: uid(), text: "", image: null }; }
+      function newQuestion() { return { id: uid(), text: "", image: null, choices: [newChoice(), newChoice()] }; }
+
+      function imgPickHTML(img, label) {
+        var thumb = img
+          ? '<img class="thumb" src="' + img + '" alt="" />'
+          : '<span class="thumb-empty">画像<br />なし</span>';
+        return '<div class="imgpick">' + thumb +
+          '<label class="file-btn">' + label + '<input type="file" accept="image/*" class="img-file" /></label>' +
+          (img ? '<button type="button" class="link-btn img-remove">画像を外す</button>' : '') +
+          '</div>';
+      }
+
+      function renderEditor() {
+        titleInput.value = state.title || "";
+        var list = document.getElementById("questionList");
+        if (!state.questions.length) {
+          list.innerHTML = '<div class="empty-note"><p style="font-weight:800; font-size:18px; color:var(--ink);">まだ質問がありません</p>' +
+            '<p>下の「質問を追加する」ボタンから、1問ずつ作っていきましょう。</p></div>';
+          return;
+        }
+        var html = "";
+        state.questions.forEach(function (q, qi) {
+          html += '<div class="card qcard" data-qid="' + q.id + '">' +
+            '<div class="qcard-head"><span class="qnum">' + (qi + 1) + '</span>' +
+            '<span style="font-weight:800;">質問 ' + (qi + 1) + '</span><span class="spacer"></span>' +
+            '<button type="button" class="icon-btn q-up" title="上へ移動" aria-label="質問を上へ移動">↑</button>' +
+            '<button type="button" class="icon-btn q-down" title="下へ移動" aria-label="質問を下へ移動">↓</button>' +
+            '<button type="button" class="icon-btn danger q-del" title="質問を削除" aria-label="質問を削除">✕</button></div>' +
+            '<label class="field-label">質問の文</label>' +
+            '<textarea class="text-area q-text" placeholder="例：すきな たべものは どれですか？">' + esc(q.text) + '</textarea>' +
+            '<p class="sub-label">質問の画像（なくてもOK）</p>' +
+            '<div class="q-imgpick">' + imgPickHTML(q.image, q.image ? "画像を変える" : "画像を付ける") + '</div>' +
+            '<p class="sub-label">選択肢</p><div class="choice-list">';
+          q.choices.forEach(function (c, ci) {
+            html += '<div class="choice-edit" data-cid="' + c.id + '">' +
+              '<div class="c-thumb">' + imgPickHTML(c.image, c.image ? "変える" : "画像") + '</div>' +
+              '<div class="c-main">' +
+              '<input class="text-input c-text" type="text" placeholder="選択肢 ' + (ci + 1) + '（例：りんご）" value="' + esc(c.text) + '" />' +
+              '<div class="c-actions">' +
+              '<button type="button" class="link-btn neutral c-up">↑ 上へ</button>' +
+              '<button type="button" class="link-btn neutral c-down">↓ 下へ</button>' +
+              '<button type="button" class="link-btn c-del">削除</button>' +
+              '</div></div></div>';
+          });
+          html += '</div><button type="button" class="btn small add-choice">＋ 選択肢を追加</button></div>';
+        });
+        list.innerHTML = html;
+        bindEditorEvents(list);
+      }
+
+      function bindEditorEvents(list) {
+        var cards = list.querySelectorAll(".qcard");
+        Array.prototype.forEach.call(cards, function (card) {
+          var qid = card.getAttribute("data-qid");
+          var q = findQuestion(qid);
+          if (!q) return;
+          card.querySelector(".q-text").addEventListener("input", function () { q.text = this.value; saveSoon(); });
+          card.querySelector(".q-up").addEventListener("click", function () { moveQuestion(qid, -1); });
+          card.querySelector(".q-down").addEventListener("click", function () { moveQuestion(qid, 1); });
+          card.querySelector(".q-del").addEventListener("click", function () {
+            confirmDialog("質問 " + (state.questions.indexOf(q) + 1) + " を削除しますか？", "削除する", function () {
+              state.questions = state.questions.filter(function (x) { return x.id !== qid; });
+              save(); renderEditor(); toast("質問を削除しました");
+            });
+          });
+          var qpick = card.querySelector(".q-imgpick");
+          qpick.querySelector(".img-file").addEventListener("change", function () {
+            var f = this.files && this.files[0];
+            handleImageFile(f, function (dataUrl) { q.image = dataUrl; save(); renderEditor(); });
+            this.value = "";
+          });
+          var qrm = qpick.querySelector(".img-remove");
+          if (qrm) qrm.addEventListener("click", function () { q.image = null; save(); renderEditor(); });
+
+          card.querySelector(".add-choice").addEventListener("click", function () {
+            q.choices.push(newChoice()); save(); renderEditor();
+          });
+          var rows = card.querySelectorAll(".choice-edit");
+          Array.prototype.forEach.call(rows, function (row) {
+            var cid = row.getAttribute("data-cid");
+            var c = null;
+            q.choices.forEach(function (x) { if (x.id === cid) c = x; });
+            if (!c) return;
+            row.querySelector(".c-text").addEventListener("input", function () { c.text = this.value; saveSoon(); });
+            row.querySelector(".c-up").addEventListener("click", function () { moveChoice(q, cid, -1); });
+            row.querySelector(".c-down").addEventListener("click", function () { moveChoice(q, cid, 1); });
+            row.querySelector(".c-del").addEventListener("click", function () {
+              if (q.choices.length <= 1) { toast("選択肢は1つ以上必要です"); return; }
+              q.choices = q.choices.filter(function (x) { return x.id !== cid; });
+              save(); renderEditor();
+            });
+            var cpick = row.querySelector(".c-thumb");
+            cpick.querySelector(".img-file").addEventListener("change", function () {
+              var f = this.files && this.files[0];
+              handleImageFile(f, function (dataUrl) { c.image = dataUrl; save(); renderEditor(); });
+              this.value = "";
+            });
+            var crm = cpick.querySelector(".img-remove");
+            if (crm) crm.addEventListener("click", function () { c.image = null; save(); renderEditor(); });
+          });
+        });
+      }
+      function findQuestion(qid) {
+        var found = null;
+        state.questions.forEach(function (q) { if (q.id === qid) found = q; });
+        return found;
+      }
+      function moveQuestion(qid, dir) {
+        var i = -1;
+        state.questions.forEach(function (q, idx) { if (q.id === qid) i = idx; });
+        var j = i + dir;
+        if (i < 0 || j < 0 || j >= state.questions.length) return;
+        var tmp = state.questions[i]; state.questions[i] = state.questions[j]; state.questions[j] = tmp;
+        save(); renderEditor();
+      }
+      function moveChoice(q, cid, dir) {
+        var i = -1;
+        q.choices.forEach(function (c, idx) { if (c.id === cid) i = idx; });
+        var j = i + dir;
+        if (i < 0 || j < 0 || j >= q.choices.length) return;
+        var tmp = q.choices[i]; q.choices[i] = q.choices[j]; q.choices[j] = tmp;
+        save(); renderEditor();
+      }
+      document.getElementById("addQuestionBtn").addEventListener("click", function () {
+        state.questions.push(newQuestion()); save(); renderEditor();
+        var cards = document.querySelectorAll(".qcard");
+        if (cards.length) cards[cards.length - 1].scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+
+      /* ================= answer flow ================= */
+      var ans = { phase: "name", name: "", step: 0, picks: [], lastId: null };
+      function validQuestions() {
+        return state.questions.filter(function (q) {
+          return q.choices && q.choices.length >= 1;
+        });
+      }
+      function renderAnswer() {
+        var stage = document.getElementById("answerStage");
+        var qs = validQuestions();
+        if (!qs.length) {
+          stage.innerHTML = '<div class="empty-note" style="margin-top:24px;"><p style="font-weight:800; font-size:18px; color:var(--ink);">まだ回答できる質問がありません</p>' +
+            '<p>先に「問題を作る」で質問を作ってください。</p>' +
+            '<div class="btn-row" style="justify-content:center;"><button class="btn primary" id="goEdit1" type="button">問題を作る</button></div></div>';
+          document.getElementById("goEdit1").addEventListener("click", function () { setView("edit"); });
+          return;
+        }
+        if (ans.phase === "name") {
+          stage.innerHTML =
+            '<div class="name-stage">' +
+            '<p class="big">だれの回答を入力しますか？</p>' +
+            '<p style="color:var(--ink-2); margin:0;">生徒の名前を入れて、はじめてください。</p>' +
+            '<input class="text-input" id="studentName" type="text" placeholder="名前（例：やまだ はな）" value="' + esc(ans.name) + '" autocomplete="off" />' +
+            '<div class="btn-row" style="justify-content:center;">' +
+            '<button class="btn primary" id="startAnswer" type="button" style="min-height:60px; padding:12px 36px; font-size:19px;">回答をはじめる（全' + qs.length + '問）</button>' +
+            '</div>' +
+            (state.responses.length ? '<p class="note-small">これまでに ' + state.responses.length + ' 人分の回答が記録されています。</p>' : '') +
+            '</div>';
+          var nameInput = document.getElementById("studentName");
+          nameInput.addEventListener("input", function () { ans.name = nameInput.value; });
+          nameInput.addEventListener("keydown", function (e) { if (e.key === "Enter") document.getElementById("startAnswer").click(); });
+          document.getElementById("startAnswer").addEventListener("click", function () {
+            if (!nameInput.value.trim()) { toast("名前を入れてください"); nameInput.focus(); return; }
+            ans.name = nameInput.value.trim();
+            ans.step = 0; ans.picks = []; ans.phase = "quiz";
+            renderAnswer();
+          });
+          nameInput.focus();
+          return;
+        }
+        if (ans.phase === "done") {
+          stage.innerHTML =
+            '<div class="done-stage">' +
+            '<p class="big">' + esc(ans.name) + ' さんの回答を記録しました</p>' +
+            '<p>結果シートはA4・1枚で印刷できます。</p>' +
+            '<div class="btn-row" style="justify-content:center;">' +
+            '<button class="btn primary" id="donePrint" type="button">結果シートを印刷する</button>' +
+            '<button class="btn" id="doneNext" type="button">次の生徒の回答を入力する</button>' +
+            '<button class="btn ghost" id="doneResults" type="button">結果一覧を見る</button>' +
+            '</div></div>';
+          document.getElementById("doneNext").addEventListener("click", function () {
+            ans.phase = "name"; ans.name = ""; ans.step = 0; ans.picks = []; renderAnswer();
+          });
+          document.getElementById("doneResults").addEventListener("click", function () { setView("results"); });
+          document.getElementById("donePrint").addEventListener("click", function () {
+            var r = null;
+            state.responses.forEach(function (x) { if (x.id === ans.lastId) r = x; });
+            if (r) { selectedId = r.id; setView("results"); setTimeout(function () { doPrint([r]); }, 150); }
+          });
+          return;
+        }
+        // quiz phase
+        var q = qs[ans.step];
+        var total = qs.length;
+        var pct = Math.round((ans.step / total) * 100);
+        var html = '<div class="progress-wrap"><div class="progress-text"><span>' + esc(ans.name) + ' さん</span><span>' + (ans.step + 1) + ' / ' + total + ' 問</span></div>' +
+          '<div class="progress-bar"><div style="width:' + pct + '%"></div></div></div>';
+        html += '<div class="q-display">';
+        if (q.image) html += '<img class="qimg" src="' + q.image + '" alt="" />';
+        html += '<p class="qtext">' + esc(q.text || "（質問の文がありません）") + '</p></div>';
+        html += '<div class="choices">';
+        q.choices.forEach(function (c, ci) {
+          html += '<button type="button" class="choice-btn" data-ci="' + ci + '">' +
+            (c.image ? '<img src="' + c.image + '" alt="" />' : '') +
+            '<span>' + esc(c.text || "（選択肢 " + (ci + 1) + "）") + '</span></button>';
+        });
+        html += '</div>';
+        html += '<div class="stage-nav">' +
+          (ans.step > 0
+            ? '<button type="button" class="btn" id="prevQ">← 前の質問にもどる</button>'
+            : '<button type="button" class="btn ghost" id="quitQ">やめる</button>') +
+          '<span></span></div>';
+        stage.innerHTML = html;
+        var prev = document.getElementById("prevQ");
+        if (prev) prev.addEventListener("click", function () { ans.step--; renderAnswer(); });
+        var quit = document.getElementById("quitQ");
+        if (quit) quit.addEventListener("click", function () {
+          confirmDialog("この生徒の回答を途中でやめますか？（入力中の回答は記録されません）", "やめる", function () {
+            ans.phase = "name"; ans.step = 0; ans.picks = []; renderAnswer();
+          });
+        });
+        var btns = stage.querySelectorAll(".choice-btn");
+        Array.prototype.forEach.call(btns, function (btn) {
+          btn.addEventListener("click", function () {
+            var ci = parseInt(btn.getAttribute("data-ci"), 10);
+            ans.picks[ans.step] = ci;
+            btn.classList.add("picked");
+            Array.prototype.forEach.call(btns, function (b) { b.disabled = true; });
+            setTimeout(function () {
+              if (ans.step < total - 1) { ans.step++; renderAnswer(); }
+              else { finishAnswer(qs); }
+            }, 220);
+          });
+        });
+      }
+      function finishAnswer(qs) {
+        var items = qs.map(function (q, i) {
+          return {
+            qtext: q.text || "",
+            qimage: q.image || null,
+            choices: q.choices.map(function (c) { return { text: c.text || "", image: c.image || null }; }),
+            picked: (typeof ans.picks[i] === "number") ? ans.picks[i] : -1
+          };
+        });
+        var rec = { id: uid(), name: ans.name, at: Date.now(), title: state.title || "", items: items };
+        state.responses.push(rec);
+        ans.lastId = rec.id;
+        save();
+        ans.phase = "done";
+        renderAnswer();
+      }
+
+      /* ================= results & sheet ================= */
+      var selectedId = null;
+      function findResponse(id) {
+        var r = null;
+        state.responses.forEach(function (x) { if (x.id === id) r = x; });
+        return r;
+      }
+      function sheetHTML(r) {
+        var answered = 0;
+        r.items.forEach(function (it) { if (it.picked >= 0) answered++; });
+        var html = '<div class="psheet"><div class="psheet-inner">' +
+          '<div class="sheet-head"><div class="sheet-title">' + esc(r.title || "アンケート結果") + '</div>' +
+          '<div class="sheet-meta"><span class="sheet-name">名前：' + esc(r.name) + '</span>' +
+          '<span class="sheet-date">' + esc(fmtDate(r.at)) + '</span></div></div>';
+        r.items.forEach(function (it, i) {
+          html += '<div class="sitem">';
+          if (it.qimage) html += '<div class="sitem-qimg"><img src="' + it.qimage + '" alt="" /></div>';
+          html += '<div class="sitem-main"><p class="sitem-q"><span class="snum">Q' + (i + 1) + '</span>' + esc(it.qtext || "（質問の文がありません）") + '</p>';
+          if (it.picked >= 0 && it.choices[it.picked]) {
+            var pc = it.choices[it.picked];
+            html += '<div class="sitem-answer"><span class="a-label">回答</span>' +
+              (pc.image ? '<img src="' + pc.image + '" alt="" />' : '') +
+              '<span class="a-text">' + esc(pc.text || "（選択肢）") + '</span></div>';
+            var others = [];
+            it.choices.forEach(function (c, ci) { if (ci !== it.picked) others.push(c.text || "（選択肢）"); });
+            if (others.length) html += '<div class="sitem-others">ほかの選択肢：' + esc(others.join("　／　")) + '</div>';
+          } else {
+            html += '<p class="sitem-none">（未回答）</p>';
+          }
+          html += '</div></div>';
+        });
+        html += '<div class="sheet-foot"><span>回答 ' + answered + ' / ' + r.items.length + ' 問</span><span>' + esc(fmtDateTime(r.at)) + ' 記録</span></div>';
+        html += '</div></div>';
+        return html;
+      }
+      function fitInner(inner) {
+        if (!inner) return;
+        inner.style.transform = "";
+        var parent = inner.parentElement;
+        if (!parent) return;
+        var pw = parent.clientWidth, ph = parent.clientHeight;
+        var hw = inner.scrollWidth, hh = inner.scrollHeight;
+        if (!pw || !ph || !hw || !hh) return;
+        var s = Math.min(1, pw / hw, ph / hh);
+        if (s < 1) inner.style.transform = "scale(" + s + ")";
+      }
+      function renderResults() {
+        var listEl = document.getElementById("respList");
+        var actionsEl = document.getElementById("resultsActions");
+        var box = document.getElementById("previewBox");
+        var hint = document.getElementById("printHint");
+        if (!state.responses.length) {
+          selectedId = null;
+          listEl.innerHTML = '<div class="empty-note"><p style="font-weight:800; font-size:18px; color:var(--ink);">まだ回答がありません</p><p>「回答する」から、生徒の回答を入力してください。</p></div>';
+          actionsEl.innerHTML = "";
+          box.style.display = "none"; hint.style.display = "none";
+          return;
+        }
+        if (!findResponse(selectedId)) {
+          selectedId = state.responses[state.responses.length - 1].id;
+        }
+        var sorted = state.responses.slice().reverse();
+        var html = "";
+        sorted.forEach(function (r) {
+          var answered = 0;
+          r.items.forEach(function (it) { if (it.picked >= 0) answered++; });
+          html += '<button type="button" class="resp-item" data-rid="' + r.id + '" aria-current="' + (r.id === selectedId ? "true" : "false") + '">' +
+            '<span class="r-main"><span class="r-name">' + esc(r.name) + '</span>' +
+            '<span class="r-meta">' + esc(fmtDateTime(r.at)) + ' ・ ' + answered + '/' + r.items.length + ' 問に回答</span></span>' +
+            '<span aria-hidden="true" style="color:var(--ink-3); font-size:20px;">›</span></button>';
+        });
+        listEl.innerHTML = html;
+        Array.prototype.forEach.call(listEl.querySelectorAll(".resp-item"), function (el) {
+          el.addEventListener("click", function () { selectedId = el.getAttribute("data-rid"); renderResults(); });
+        });
+        actionsEl.innerHTML =
+          '<button class="btn primary" id="printOneBtn" type="button">この生徒のシートを印刷</button>' +
+          '<button class="btn" id="printAllBtn" type="button">全員分を印刷（1人1枚）</button>' +
+          '<button class="btn danger" id="delRespBtn" type="button">この回答を削除</button>';
+        document.getElementById("printOneBtn").addEventListener("click", function () {
+          var r = findResponse(selectedId); if (r) doPrint([r]);
+        });
+        document.getElementById("printAllBtn").addEventListener("click", function () {
+          doPrint(state.responses.slice());
+        });
+        document.getElementById("delRespBtn").addEventListener("click", function () {
+          var r = findResponse(selectedId); if (!r) return;
+          confirmDialog(r.name + " さんの回答を削除しますか？", "削除する", function () {
+            state.responses = state.responses.filter(function (x) { return x.id !== r.id; });
+            selectedId = null; save(); renderResults(); toast("回答を削除しました");
+          });
+        });
+        // preview
+        var r = findResponse(selectedId);
+        box.style.display = "block"; hint.style.display = "block";
+        var scaleWrap = document.getElementById("previewScale");
+        scaleWrap.innerHTML = sheetHTML(r);
+        var sheet = scaleWrap.querySelector(".psheet");
+        var inner = scaleWrap.querySelector(".psheet-inner");
+        fitInner(inner);
+        requestAnimationFrame(function () {
+          var boxW = box.clientWidth - 28;
+          var sw = sheet.offsetWidth || 1;
+          var s = Math.min(1, boxW / sw);
+          scaleWrap.style.transform = "scale(" + s + ")";
+          box.style.height = (sheet.offsetHeight * s + 28) + "px";
+        });
+      }
+      function doPrint(list) {
+        var stage = document.getElementById("printStage");
+        stage.innerHTML = list.map(sheetHTML).join("");
+        Array.prototype.forEach.call(stage.querySelectorAll(".psheet-inner"), function (inner) { fitInner(inner); });
+        setTimeout(function () {
+          try { window.print(); } catch (e) {}
+        }, 80);
+      }
+
+      /* ================= backup ================= */
+      document.getElementById("exportBtn").addEventListener("click", function () {
+        var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+        var a = document.createElement("a");
+        var d = new Date();
+        a.href = URL.createObjectURL(blob);
+        a.download = "アンケート_バックアップ_" + d.getFullYear() + ("0" + (d.getMonth() + 1)).slice(-2) + ("0" + d.getDate()).slice(-2) + ".json";
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+        toast("バックアップを書き出しました");
+      });
+      document.getElementById("importFile").addEventListener("change", function () {
+        var f = this.files && this.files[0];
+        this.value = "";
+        if (!f) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            var obj = JSON.parse(String(reader.result));
+            if (!obj || !Array.isArray(obj.questions) || !Array.isArray(obj.responses)) throw new Error("bad");
+            confirmDialog("バックアップを読み込むと、今の内容はバックアップの内容に置き換わります。よろしいですか？", "読み込む", function () {
+              state.title = typeof obj.title === "string" ? obj.title : "";
+              state.questions = obj.questions;
+              state.responses = obj.responses;
+              selectedId = null;
+              ans.phase = "name"; ans.name = ""; ans.step = 0; ans.picks = [];
+              save(); renderEditor();
+              toast("バックアップを読み込みました");
+            });
+          } catch (e) { toast("このファイルは読み込めませんでした"); }
+        };
+        reader.readAsText(f);
+      });
+      document.getElementById("clearAllBtn").addEventListener("click", function () {
+        confirmDialog("問題・画像・生徒の回答をすべて消します。元に戻せません。よろしいですか？", "すべて消す", function () {
+          state = { title: "", questions: [], responses: [] };
+          selectedId = null;
+          ans.phase = "name"; ans.name = ""; ans.step = 0; ans.picks = [];
+          save(); renderEditor(); toast("すべて消しました");
+        });
+      });
+
+      /* ================= init ================= */
+      var storageNote = document.getElementById("storageNote");
+      load().then(function () {
+        if (storageMode === "idb") storageNote.textContent = "保存先：このパソコンのブラウザ（自動保存が有効です）";
+        else if (storageMode === "local") storageNote.textContent = "保存先：このパソコンのブラウザ（簡易保存モードです。画像が多い場合はバックアップをこまめに書き出してください）";
+        else storageNote.textContent = "注意：このブラウザでは自動保存が使えません。ページを閉じると内容が消えるため、バックアップの書き出しをご利用ください。";
+        renderEditor();
+      });
+      var resizeTimer = null;
+      window.addEventListener("resize", function () {
+        if (currentView !== "results") return;
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(renderResults, 200);
+      });
+    })();
+    </script>
+  </body>
+</html>
